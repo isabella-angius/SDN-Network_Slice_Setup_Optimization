@@ -50,7 +50,7 @@ class StatefulCounterServer(object):
     def run(self):
         if self.get_state:
             self.counter = self._recv_state()
-            print("[{}] received initial state {}".format(self.hostname, self.counter))
+            print("[{}] received initial state {}".format(self.hostname, self.counter), flush=True)
 
         signal.signal(signal.SIGTERM, self._term_signal_handler)
         signal.signal(signal.SIGINT, self._term_signal_handler)
@@ -62,7 +62,7 @@ class StatefulCounterServer(object):
 
         print("[{}] serving on {}:{}, counter={}".format(
             self.hostname, self.service_ip, SERVICE_PORT, self.counter
-        ))
+        ), flush=True)
 
         while self.running:
             try:
@@ -75,7 +75,7 @@ class StatefulCounterServer(object):
             time.sleep(0.5)
 
         sock.close()
-        print("[{}] stopped with counter={}".format(self.hostname, self.counter))
+        print("[{}] stopped with counter={}".format(self.hostname, self.counter), flush=True)
 
 
 if __name__ == "__main__":

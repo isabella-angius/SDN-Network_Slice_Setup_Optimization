@@ -311,6 +311,15 @@ or
 sudo python3 scenario2_fault.py
 ```
 
+`scenario2_fault.py` also accepts two optional flags:
+
+- `-man` — manual mode: the link failure is not injected automatically. Trigger it from another terminal with `echo "failmain" | sudo tee /tmp/scenario2_trigger.txt >/dev/null` and restore the link with `echo "restoremain" | sudo tee /tmp/scenario2_trigger.txt >/dev/null`
+- `-pingall` — runs `pingall` before the dashboard starts
+
+```bash
+sudo python3 scenario2_fault.py -man -pingall
+```
+
 ---
 
 ## Expected results
@@ -333,6 +342,72 @@ You should observe:
 - backup activation on `h2`
 - rerouting of the video slice
 - service continuity restored on the backup node
+
+---
+
+## Verification commands
+
+When a scenario ends, the script drops into the Mininet CLI (`mininet>`). The commands below prove, step by step, what happened in the network. Run each one at the `mininet>` prompt.
+
+### Scenario 1 (`scenario1_qos.py`) — QoS migration `h3 → h4`
+
+At the end of the scenario the service has moved from `h3` (via `s2`, 1.5 Mbps bottleneck) to `h4` (via `s3`, 100 Mbps link), keeping the same virtual IP `10.0.0.12`.
+
+| Goal | Command (`mininet>`) | Expected result |
+|---|---|---|
+| 1. OpenFlow reprogramming on `s1` | `sh ovs-ofctl -O OpenFlow13 dump-flows s1 \| grep priority=30000` | The rule `in_port=1, nw_dst=10.0.0.12` now points to `output:5` (towards `s3`) instead of `output:4` (`s2`). Download traffic (`nw_dst=10.0.0.55`) stays on `output:4` and video (`nw_dst=10.0.2.100`) on `output:6`. |
+| 2. Traffic actually flowing on the backup path (`s3`) | `sh ovs-ofctl -O OpenFlow13 dump-flows s3 \| grep priority=30000` | Run it twice, 2–3 seconds apart: the `n_packets` counters on the rules for `10.0.0.12` and `10.0.0.1` grow in real time. |
+| 3. Stateful migration (`h3 → h4`) | `h3 cat /tmp/h3_service.log`<br>`h4 cat /tmp/h4_service.log` | `h3` shows `[h3] stopped with counter=N`; `h4` shows `[h4] received initial state N` and `[h4] serving on 0.0.0.0:8888, counter=N`. The state travels over the sync link `192.168.0.12 ↔ 192.168.0.13`. |
+| 4. Service active only on the backup node | `h3 ss -lun \| grep 8888`<br>`h4 ss -lun \| grep 8888` | Empty output on `h3` (stopped); UDP port 8888 listening on `h4` (active). |
+| 5. Counter continuity and latency recovery | `g1 tail -n 5 /tmp/custom_client.stdout` | Continuous `CNT:<increasing>\|LAT:~20-25ms` lines with no `TIMEOUT` (below the 60 ms threshold). |
+| 6. Connectivity to the migrated VIP | `g1 ping -c 4 10.0.0.12` | 0% packet loss, RTT around 20 ms (the `s1–s3` link adds 10 ms per direction). |
+| 7. Video slice isolation and continuity | `v1 ping -c 4 10.0.2.100`<br>`sh ovs-ofctl -O OpenFlow13 dump-flows s4 \| grep priority=30000` | 0% packet loss between `v1` and `h1`; on `s4` the `n_packets`/`n_bytes` counters confirm the UDP stream is active on its dedicated path. |
+| 8. L3 isolation between game and video slices | `g1 ping -c 2 10.0.2.100` | `Network is unreachable`: the two slices use separate subnets and paths. |
+
+The same flow information can also be read from the RYU REST API, which shows the active rule (`OUTPUT:5`) straight from the controller:
+
+```bash
+sh curl -s http://127.0.0.1:8080/stats/flow/1 | python3 -c "import sys,json; [print(f['match'], f['actions'], f['packet_count']) for f in json.load(sys.stdin)['1'] if '10.0.0.12' in str(f['match'])]"
+```
+
+### Scenario 2 (`scenario2_fault.py`) — link-failure failover `h1 → h2`
+
+At the end of the scenario the `s1–s4` link is down, the video service (VIP `10.0.0.12`) has moved from `h1` to `h2` through `s3`, and the game slice (`g1 10.0.1.1 ↔ h3 10.0.1.100` via `s2`) was never interrupted.
+
+| Goal | Command (`mininet>`) | Expected result |
+|---|---|---|
+| 1. Failure on the `s1–s4` link | `sh ip link show s1-eth6` | Interface `s1-eth6` is `state DOWN` (quicker to read than Mininet's `links`). |
+| 2. OpenFlow reprogramming on `s1` | `sh ovs-ofctl -O OpenFlow13 dump-flows s1 \| grep priority=30000` | The rule `in_port=1, nw_dst=10.0.0.12` moved from `output:6` (`s4`) to `output:5` (`s3`). The game slice rule (`in_port=2, nw_dst=10.0.1.100`) is unchanged on `output:4` (`s2`). |
+| 3. Video traffic diverted to `s3` | `sh ovs-ofctl -O OpenFlow13 dump-flows s3 \| grep priority=30000` | Run it again after 2–3 seconds: `n_packets` grows for both the control traffic (port 8888) and the iperf video stream (port 9997) towards `h2`. |
+| 4. Stateful migration (`h1 → h2`) | `h1 cat /tmp/h1_service.log`<br>`h2 cat /tmp/h2_service.log` | `h1` shows `[h1] stopped with counter=N`; `h2` shows `[h2] received initial state N` and `[h2] serving on 0.0.0.0:8888, counter=N`. |
+| 5. Service active only on `h2` | `h1 ss -lun \| grep 8888`<br>`h2 ss -lun \| grep 8888` | Empty output on `h1`; UDP port 8888 open and listening on `h2`. |
+| 6. Video service continuity after failover | `v1 tail -n 5 /tmp/video_client.stdout`<br>`v1 ping -c 4 10.0.0.12` | The counter keeps increasing (no `TIMEOUT` after the failover) and 0% packet loss to the VIP `10.0.0.12` with RTT around 20 ms. |
+| 7. Game slice isolation during/after the failure | `g1 tail -n 10 /tmp/game_client.stdout`<br>`g1 ping -c 4 10.0.1.100` | Steady latencies (~20 ms) with no `TIMEOUT` in the game client history and 0% packet loss towards `h3`. |
+| 8. Game traffic isolated on `s2` and L3 separation | `sh ovs-ofctl -O OpenFlow13 dump-flows s2 \| grep priority=30000`<br>`v1 ping -c 2 10.0.1.100` | Active counters on `s2` for `10.0.1.1 ↔ 10.0.1.100`; the ping from `v1` to `h3` fails (`Network is unreachable`). |
+
+### Short demo walkthrough (~90 seconds per scenario)
+
+**Scenario 1 — QoS migration `h3 → h4`**
+
+1. **SDN reprogramming on `s1`** — `sh ovs-ofctl -O OpenFlow13 dump-flows s1 | grep priority=30000`.
+   Once the northbound monitor saw persistent congestion on the `s1–s2` bottleneck (latency above 60 ms and load above threshold), it used the RYU REST API to modify a single flow entry on `s1`: traffic from `g1` to the service VIP `10.0.0.12` no longer leaves on port 4 towards `s2` but on port 5 towards `s3`. Download traffic stays on port 4 and video on port 6.
+2. **Stateful counter migration** — `h3 cat /tmp/h3_service.log`, then `h4 cat /tmp/h4_service.log`.
+   The service is not restarted from zero: on migration `h3` receives SIGTERM and sends its last counter value to `h4` over the dedicated sync link (`192.168.0.12–192.168.0.13`). The two logs show that the counter `h3` stopped at is exactly the initial state received by `h4`.
+3. **Active node switch and performance recovery** — `h3 ss -lun | grep 8888`, `h4 ss -lun | grep 8888`, then `g1 tail -n 5 /tmp/custom_client.stdout`.
+   Only the backup container `h4` answers on UDP 8888 and `h3` is off. The client log on `g1` shows the counter still growing without reset and latency back to about 20 ms, the nominal delay of the backup path via `s3`.
+4. **Video slice isolation** — `v1 ping -c 3 10.0.2.100`, then `g1 ping -c 2 10.0.2.100`.
+   The video slice between `v1` and `h1` on `s4` stays reachable and was affected neither by the download nor by the migration. Pinging the video server from `g1` fails: the slices are isolated both in addressing and in the data plane.
+
+**Scenario 2 — link-failure failover `h1 → h2`**
+
+1. **Failure on the primary link `s1–s4`** — `sh ip link show s1-eth6`.
+   The `s1–s4` link was brought down as an environmental fault. Interface `s1-eth6` is DOWN, which isolated the primary instance `h1` and caused consecutive timeouts on the video client.
+2. **OpenFlow cutover on `s1` and traffic on `s3`** — `sh ovs-ofctl -O OpenFlow13 dump-flows s1 | grep priority=30000`, then `sh ovs-ofctl -O OpenFlow13 dump-flows s3 | grep priority=30000`.
+   The northbound module detected the service loss from the client log and updated the flow entry on `s1` through the REST API: video traffic to `10.0.0.12` moved from port 6 to port 5, using the backup path on `s3` that was pre-installed to speed up recovery. The packet counters on `s3` confirm traffic now takes the new path.
+3. **State handover `h1 → h2` and service recovery** — `h1 cat /tmp/h1_service.log`, `h2 cat /tmp/h2_service.log`, then `v1 tail -n 5 /tmp/video_client.stdout`.
+   Even after a failure the failover keeps the application state: `h1` transferred its last counter to `h2` over the dedicated sync channel. On the video client `v1`, after the short timeouts caused by the failure, the counter sequence resumes without restarting from zero.
+4. **Game slice unaffected** — `g1 tail -n 8 /tmp/game_client.stdout`, `g1 ping -c 3 10.0.1.100`, then `v1 ping -c 2 10.0.1.100`.
+   The game slice between `g1` and `h3`, routed via `s2`, never noticed the failure: no timeouts in its measurement history and constant latency. The cross ping from `v1` to `h3` confirms the two slices are separated.
 
 ---
 

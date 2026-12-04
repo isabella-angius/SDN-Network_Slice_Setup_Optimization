@@ -463,4 +463,5 @@ def start_scenario(manual_mode: bool = False, run_pingall: bool = False):
 
 
 if __name__ == "__main__":
-    start_scenario()
+    args = parse_args()
+    start_scenario(manual_mode=args.manual_mode, run_pingall=args.run_pingall)
