@@ -28,7 +28,7 @@ This quick reference collects the most useful commands to run while testing the 
 
 | Command | Where to run it | What it checks / does |
 |---|---|---|
-| `sudo python3 scenario2_fault_modes_traditional_pingall.py -man -pingall` | Main terminal | Starts the scenario in manual mode and shows the initial `pingall` |
+| `sudo python3 scenario2_fault.py -man -pingall` | Main terminal | Starts the scenario in manual mode and shows the initial `pingall` |
 | `echo "failmain" \| sudo tee /tmp/scenario2_trigger.txt >/dev/null` | Another host terminal | Brings the main link `s1-s4` down |
 | `echo "restoremain" \| sudo tee /tmp/scenario2_trigger.txt >/dev/null` | Another host terminal | Restores the main link |
 | `ping -c 3 10.0.0.12` | `v1` node terminal | Checks the video service VIP |
