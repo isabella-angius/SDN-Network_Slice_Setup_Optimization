@@ -128,7 +128,7 @@ The path between `s1` and `s2` is the bottleneck path, while the alternative rou
 3. A game client on `g1` periodically measures:
    - service counter continuity
    - response latency
-4. A background traffic generator on `d1` starts a **progressive ramp-up in trafic** toward `h5`.
+4. A background traffic generator on `d1` starts a **progressive ramp-up in traffic** toward `h5`.
 5. The northbound QoS monitor reads:
    - latency from `/tmp/client.log`
    - load from the bottleneck port stats
