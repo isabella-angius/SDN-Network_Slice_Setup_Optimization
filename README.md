@@ -10,6 +10,8 @@ This project implements a **network slicing and service migration** demo based o
 
 The goal is to show how a controller can configure and update slice paths dynamically and how a northbound script can react to QoS degradation or to an environmental change (Link down).
 
+**Quick start:** see [How to run](#how-to-run).
+
 ---
 
 ## Scenarios
@@ -101,8 +103,118 @@ The migrated services run inside **Docker hosts**.
 - `northbound_fault.py` — service-loss monitor and failover trigger
 - `slice_profiles.py` — OpenFlow slice profiles used for initial setup and failover
 - `server.py` — stateful UDP service with counter/state handover
-- `build_docker_images.sh` — helper to build Docker images
+- `build_docker_images.sh` — helper that builds the Docker host image `dev_test_py3`
+- `Dockerfile.host` — recipe of `dev_test_py3` (based on the ComNetsEmu image `dev_test`, adds `python3`, `iproute2`, `procps`)
 - `run_ryu.sh` — helper to start RYU with REST support
+
+---
+
+## Ready-to-use virtual machine (optional)
+
+To skip the installation of ComNetsEmu, RYU, Docker and the other dependencies, a pre-configured VirtualBox virtual machine is available as an `.ova` file:
+
+- **Download:** <LINK-TO-OVA-FILE>
+- **File size:** <SIZE> GB
+- **SHA-256:** `<CHECKSUM>`
+- **VM user / password:** `<USER>` / `<PASSWORD>`
+
+Import and start the VM:
+
+1. Download the `.ova` file. You can verify the download with `sha256sum <file>.ova` (Linux/macOS) or `certutil -hashfile <file>.ova SHA256` (Windows) and compare the result with the checksum above.
+2. In VirtualBox, choose **File → Import Appliance...**, select the `.ova` file and click **Next → Import**.
+3. Start the VM and log in. The project is in `~/SDN-final`.
+4. Open a terminal in that folder and follow [How to run](#how-to-run). If the Docker image `dev_test_py3` is already present in the VM, step 1 can be skipped.
+
+Suggested VM resources: <RAM> GB of RAM and <CPUS> CPU cores.
+
+---
+
+## Prerequisites
+
+Typical requirements are:
+
+- Python 3
+- RYU
+- Open vSwitch
+- ComNetsEmu / Containernet
+- Docker
+- `iperf`
+- the ComNetsEmu Docker base image `dev_test` (check with `sudo docker images | grep dev_test`)
+- internet access for the first image build (`apt-get` runs inside `Dockerfile.host`)
+
+The project also assumes that the controller REST API is reachable at:
+
+- `127.0.0.1:8080`
+
+and that OpenFlow switches connect to:
+
+- `127.0.0.1:6653`
+
+---
+
+## How to run
+
+### 1. Build the Docker image
+Use the repository helper:
+
+```bash
+bash ./build_docker_images.sh
+```
+
+The helper builds the image `dev_test_py3` from `Dockerfile.host`, on top of the ComNetsEmu base image `dev_test`. This is the image used by the Docker hosts (`h1`, `h2` in scenario 2; `h3`, `h4` in scenario 1) in the final scripts. If `dev_test` is missing, the helper stops with an error message.
+
+To check that the image is correct:
+
+```bash
+sudo docker run --rm dev_test_py3 sh -c 'which bash python3 iperf ss ip ps'
+```
+
+All six commands must print a path.
+
+### 2. Start the RYU controller
+In a **separate terminal**, start RYU with `simple_switch_13` and REST support, and leave it running.
+
+For example, through the repository helper:
+
+```bash
+bash ./run_ryu.sh
+```
+
+or with the equivalent single command:
+
+```bash
+ryu-manager ryu.app.simple_switch_13 ryu.app.ofctl_rest
+```
+
+### 3. Run a scenario
+
+```bash
+sudo python3 scenario1_qos.py
+```
+
+or
+
+```bash
+sudo python3 scenario2_fault.py
+```
+
+`scenario2_fault.py` also accepts two optional flags:
+
+- `-man` — manual mode: the link failure is not injected automatically. Trigger it from another terminal with `echo "failmain" | sudo tee /tmp/scenario2_trigger.txt >/dev/null` and restore the link with `echo "restoremain" | sudo tee /tmp/scenario2_trigger.txt >/dev/null`
+- `-pingall` — runs `pingall` before the dashboard starts
+
+```bash
+sudo python3 scenario2_fault.py -man -pingall
+```
+
+### Cleanup between runs or after crash
+To start from a clean state, run the following command after an interrupted run (Ctrl+C, crash) and also before launching another scenario (for example, from scenario 1 to scenario 2):
+
+```bash
+sudo mn -c ; sudo docker rm -f $(sudo docker ps -aq --filter "name=mn\.") 2>/dev/null || true
+```
+
+It removes the leftover Mininet/Open vSwitch state and the Docker containers created by Containernet (`mn.*`), without touching other containers or images. Afterwards, check that the RYU controller (step 2) is still running and restart it if needed, then launch the scenario.
 
 ---
 
@@ -245,80 +357,6 @@ Both scenarios print a real-time textual dashboard.
 - game latency
 
 ![Scenario 2](scenario2.png)
----
-
-## Prerequisites
-
-Typical requirements are:
-
-- Python 3
-- RYU
-- Open vSwitch
-- ComNetsEmu / Containernet
-- Docker
-- `iperf`
-
-The project also assumes that the controller REST API is reachable at:
-
-- `127.0.0.1:8080`
-
-and that OpenFlow switches connect to:
-
-- `127.0.0.1:6653`
-
----
-
-## How to run
-
-### 1. Build Docker images
-Use the repository helper:
-
-```bash
-./build_docker_images.sh
-```
-
-The final scripts use the Docker host image:
-
-```bash
-dev_test_py3
-```
-
-### 2. Start the RYU controller
-In another terminal, start RYU with `simple_switch_13` and REST support.
-
-For example, through the repository helper:
-
-```bash
-./run_ryu.sh
-```
-
-or with an equivalent command that includes:
-
-```bash
-ryu.app.simple_switch_13
-ryu.app.ofctl_rest
-```
-
-### 3. Run a scenario
-
-```bash
-sudo python3 scenario1_qos.py
-```
-
-or
-
-```bash
-sudo python3 scenario2_fault.py
-```
-
-`scenario2_fault.py` also accepts two optional flags:
-
-- `-man` — manual mode: the link failure is not injected automatically. Trigger it from another terminal with `echo "failmain" | sudo tee /tmp/scenario2_trigger.txt >/dev/null` and restore the link with `echo "restoremain" | sudo tee /tmp/scenario2_trigger.txt >/dev/null`
-- `-pingall` — runs `pingall` before the dashboard starts
-
-```bash
-sudo python3 scenario2_fault.py -man -pingall
-```
 
 ---
 
