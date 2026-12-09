@@ -113,19 +113,18 @@ The migrated services run inside **Docker hosts**.
 
 To skip the installation of ComNetsEmu, RYU, Docker and the other dependencies, a pre-configured VirtualBox virtual machine is available as an `.ova` file:
 
-- **Download:** <LINK-TO-OVA-FILE>
-- **File size:** <SIZE> GB
-- **SHA-256:** `<CHECKSUM>`
-- **VM user / password:** `<USER>` / `<PASSWORD>`
+- **Download:** [SDN-Network-Slice-Opt-UBUNTU-20.04.ova](https://unitn.bbs01.de/SDN-Network-Slice-Opt-UBUNTU-20.04.ova)
+- **File size:** 9.5 GB
+- **VM user / password:** `isa` / `unitn`
 
 Import and start the VM:
 
-1. Download the `.ova` file. You can verify the download with `sha256sum <file>.ova` (Linux/macOS) or `certutil -hashfile <file>.ova SHA256` (Windows) and compare the result with the checksum above.
+1. Download the `.ova` file. 
 2. In VirtualBox, choose **File → Import Appliance...**, select the `.ova` file and click **Next → Import**.
 3. Start the VM and log in. The project is in `~/SDN-final`.
 4. Open a terminal in that folder and follow [How to run](#how-to-run). If the Docker image `dev_test_py3` is already present in the VM, step 1 can be skipped.
 
-Suggested VM resources: <RAM> GB of RAM and <CPUS> CPU cores.
+Suggested VM resources: 4 GB of RAM and 2 CPU cores.
 
 ---
 
