@@ -215,14 +215,27 @@ sudo python3 scenario2_fault.py
 sudo python3 scenario2_fault.py -man -pingall
 ```
 
-### Cleanup between runs or after crash
-After an interrupted run (Ctrl+C, crash) and before launching another scenario (for example, from scenario 1 to scenario 2), run the cleanup command of step 2 again:
+### Switching scenarios or after a crash
+To run scenario 2 after scenario 1:
 
-```bash
-sudo mn -c ; sudo docker rm -f $(sudo docker ps -aq --filter "name=mn\.") 2>/dev/null || true
-```
+1. When scenario 1 ends, leave the Mininet CLI:
+   ```bash
+   exit
+   ```
+2. Run the cleanup command again:
+   ```bash
+   sudo mn -c ; sudo docker rm -f $(sudo docker ps -aq --filter "name=mn\.") 2>/dev/null || true
+   ```
+3. Restart RYU in its terminal (the cleanup stops it):
+   ```bash
+   bash ./run_ryu.sh
+   ```
+4. Launch scenario 2:
+   ```bash
+   sudo python3 scenario2_fault.py
+   ```
 
-It removes the leftover Mininet/Open vSwitch state and the Docker containers created by Containernet (`mn.*`), without touching other containers or images. Since it also stops RYU, restart the controller (step 3) afterwards, then launch the scenario (step 4).
+Do the same after an interrupted run (Ctrl+C, crash): cleanup, restart RYU, then launch the scenario. The cleanup removes the leftover Mininet/Open vSwitch state and the Docker containers created by Containernet (`mn.*`), without touching other containers or images.
 
 ---
 
