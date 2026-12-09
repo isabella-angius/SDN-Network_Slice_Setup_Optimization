@@ -170,7 +170,16 @@ sudo docker run --rm dev_test_py3 sh -c 'which bash python3 iperf ss ip ps'
 
 All six commands must print a path.
 
-### 2. Start the RYU controller
+### 2. Clean up the environment
+Before starting RYU, clear any leftover Mininet/Open vSwitch state and Containernet containers:
+
+```bash
+sudo mn -c ; sudo docker rm -f $(sudo docker ps -aq --filter "name=mn\.") 2>/dev/null || true
+```
+
+Run it **before** step 3: `sudo mn -c` also stops a running `ryu-manager`.
+
+### 3. Start the RYU controller
 In a **separate terminal**, start RYU with `simple_switch_13` and REST support, and leave it running.
 
 For example, through the repository helper:
@@ -185,7 +194,7 @@ or with the equivalent single command:
 ryu-manager ryu.app.simple_switch_13 ryu.app.ofctl_rest
 ```
 
-### 3. Run a scenario
+### 4. Run a scenario
 
 ```bash
 sudo python3 scenario1_qos.py
@@ -207,13 +216,13 @@ sudo python3 scenario2_fault.py -man -pingall
 ```
 
 ### Cleanup between runs or after crash
-To start from a clean state, run the following command after an interrupted run (Ctrl+C, crash) and also before launching another scenario (for example, from scenario 1 to scenario 2):
+After an interrupted run (Ctrl+C, crash) and before launching another scenario (for example, from scenario 1 to scenario 2), run the cleanup command of step 2 again:
 
 ```bash
 sudo mn -c ; sudo docker rm -f $(sudo docker ps -aq --filter "name=mn\.") 2>/dev/null || true
 ```
 
-It removes the leftover Mininet/Open vSwitch state and the Docker containers created by Containernet (`mn.*`), without touching other containers or images. Afterwards, check that the RYU controller (step 2) is still running and restart it if needed, then launch the scenario.
+It removes the leftover Mininet/Open vSwitch state and the Docker containers created by Containernet (`mn.*`), without touching other containers or images. Since it also stops RYU, restart the controller (step 3) afterwards, then launch the scenario (step 4).
 
 ---
 
