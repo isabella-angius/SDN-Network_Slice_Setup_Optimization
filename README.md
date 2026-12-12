@@ -407,7 +407,7 @@ When a scenario ends, the script drops into the Mininet CLI (`mininet>`). The co
 
 ### Scenario 1 (`scenario1_qos.py`) — QoS migration `h3 → h4`
 
-At the end of the scenario the service has moved from `h3` (via `s2`, 1.5 Mbps bottleneck) to `h4` (via `s3`, 3 Mbps link), keeping the same virtual IP `10.0.0.12`.
+At the end of the scenario the service has moved from `h3` (via `s2`, 1.5 Mbps bottleneck) to `h4` (via `s3`, 100 Mbps link), keeping the same virtual IP `10.0.0.12`.
 
 | Goal | Command (`mininet>`) | Expected result |
 |---|---|---|
