@@ -206,14 +206,10 @@ or
 sudo python3 scenario2_fault.py
 ```
 
-`scenario2_fault.py` also accepts two optional flags:
+`scenario2_fault.py` also accepts one optional flags:
 
-- `-man` — manual mode: the link failure is not injected automatically. Trigger it from another terminal with `echo "failmain" | sudo tee /tmp/scenario2_trigger.txt >/dev/null` and restore the link with `echo "restoremain" | sudo tee /tmp/scenario2_trigger.txt >/dev/null`
-- `-pingall` — runs `pingall` before the dashboard starts
+- `-man` — manual mode: the link failure is not injected automatically. Trigger it from another terminal with `echo "failmain" | sudo tee /tmp/scenario2_trigger.txt >/dev/null`
 
-```bash
-sudo python3 scenario2_fault.py -man -pingall
-```
 
 ### Switching scenarios or after a crash
 To run scenario 2 after scenario 1:
