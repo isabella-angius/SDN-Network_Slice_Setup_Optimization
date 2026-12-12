@@ -17,7 +17,7 @@ The goal is to show how a controller can configure and update slice paths dynami
 ## Scenarios
 
 The repository contains two final scenarios.
-![Scenarios](SDN.png)
+<img width="1492" height="751" alt="SDN" src="https://github.com/user-attachments/assets/6aebb25f-7b2c-4ac5-bff6-cdb84d143352" />
 
 ### Scenario 1 — QoS-aware migration under progressive congestion
 A progressive background download is introduced in the **game slice**.  
