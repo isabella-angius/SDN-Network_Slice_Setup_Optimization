@@ -207,7 +207,7 @@ or
 sudo python3 scenario2_fault.py
 ```
 
-`scenario2_fault.py` also accepts one optional flags:
+`scenario2_fault.py` also accepts one optional flag:
 
 - `-man` — manual mode: the link failure is not injected automatically. Trigger it from another terminal with `echo "failmain" | sudo tee /tmp/scenario2_trigger.txt >/dev/null`
 
@@ -440,6 +440,7 @@ At the end of the scenario the `s1–s4` link is down, the video service (VIP `1
 | 6. Video service continuity after failover | `v1 tail -n 5 /tmp/video_client.stdout`<br>`v1 ping -c 4 10.0.0.12` | The counter keeps increasing (no `TIMEOUT` after the failover) and 0% packet loss to the VIP `10.0.0.12` with RTT around 20 ms. |
 | 7. Game slice isolation during/after the failure | `g1 tail -n 10 /tmp/game_client.stdout`<br>`g1 ping -c 4 10.0.1.100` | Steady latencies (~20 ms) with no `TIMEOUT` in the game client history and 0% packet loss towards `h3`. |
 | 8. Game traffic isolated on `s2` and L3 separation | `sh ovs-ofctl -O OpenFlow13 dump-flows s2 \| grep priority=30000`<br>`v1 ping -c 2 10.0.1.100` | Active counters on `s2` for `10.0.1.1 ↔ 10.0.1.100`; the ping from `v1` to `h3` fails (`Network is unreachable`). |
+
 
 ## Final remarks
 
