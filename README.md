@@ -453,4 +453,13 @@ This implementation combines:
 - **scripted environmental changes**
 - **real-time dashboard feedback**
 
+---
+
+## License
+
+© 2026 Isabella Angius.
+
+Developed as a project for the Networking 2 course at the University of Trento.
+
+This project is released under the [MIT License](LICENSE): you are free to use, modify and share the code, provided that the original copyright notice is kept.
 
